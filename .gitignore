@@ -1,0 +1,15 @@
+# Ignore data files
+is_loaded_debug.py
+region_reader.py
+region_reader_ds.py
+
+# Ignore data folders
+data/
+feature_data/
+
+# Python junk
+__pycache__/
+*.pyc
+
+# VS Code
+.vscode/

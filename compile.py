@@ -44,11 +44,11 @@ def auto_align_tables(tables):
 def compile_master_datasets():
     print("Compiling Training Data...")
     train_files = [
-        "data/train_data/telemetry_2026-01-01_2026-01-10.parquet",
-        "data/train_data/telemetry_2026-01-11_2026-01-20.parquet",
-        "data/train_data/telemetry_2026-02-01_2026-02-10.parquet",
-        "data/train_data/telemetry_2026-02-11_2026-02-20.parquet",
-        "data/train_data/telemetry_2026-03-01_2026-03-11.parquet"
+        "data/train/telemetry_2026-01-01_2026-01-10.parquet",
+        "data/train/telemetry_2026-01-11_2026-01-20.parquet",
+        "data/train/telemetry_2026-02-01_2026-02-10.parquet",
+        "data/train/telemetry_2026-02-11_2026-02-20.parquet",
+        "data/train/telemetry_2026-03-01_2026-03-11.parquet"
     ]
     
     # Read tables
@@ -59,21 +59,21 @@ def compile_master_datasets():
     
     # Concatenate
     train_table = pa.concat_tables(train_tables, promote_options='permissive')
-    pq.write_table(train_table, "train_data/master_train.parquet")
+    pq.write_table(train_table, "data/train/master_train.parquet")
     print(f"Saved master_train.parquet ({train_table.num_rows:,} rows)")
 
     print("\nCompiling Testing Data...")
     test_files = [
-        "data/test_data/telemetry_2026-01-21_2026-01-31.parquet",
-        "data/test_data/telemetry_2026-02-21_2026-02-28.parquet",
-        "data/test_data/telemetry_2026-03-12_2026-03-20.parquet"
+        "data/test/telemetry_2026-01-21_2026-01-31.parquet",
+        "data/test/telemetry_2026-02-21_2026-02-28.parquet",
+        "data/test/telemetry_2026-03-12_2026-03-20.parquet"
     ]
     
     test_tables = [pq.read_table(f) for f in test_files]
     test_tables = auto_align_tables(test_tables)
     
     test_table = pa.concat_tables(test_tables, promote_options='permissive')
-    pq.write_table(test_table, "test_data/master_test.parquet")
+    pq.write_table(test_table, "data/test/master_test.parquet")
     print(f"Saved master_test.parquet ({test_table.num_rows:,} rows)")
 
 if __name__ == "__main__":
@@ -93,6 +93,6 @@ if __name__ == "__main__":
 
     df_combined = df_combined.sort_values(by=['vehicle', 'date']).reset_index(drop=True)
 
-    df_combined.to_csv('smry_train.csv', index=False)
+    df_combined.to_csv('data/smry_train.csv', index=False)
 
     print(f"Saved to smry_train.csv")

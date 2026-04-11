@@ -5,6 +5,19 @@ from catboost import CatBoostRegressor
 from sklearn.model_selection import KFold
 from feature_engineering import build_shift_features
 
+# ------------------ LOADING DATA ------------------
+print("Loading data")
+df_train = pd.read_parquet("data/train_data/master_train.parquet")
+df_test = pd.read_parquet("data/test_data/master_test.parquet")
+smry_train = pd.read_csv("data/smry_train.csv")
+smry_train['operational_day'] = pd.to_datetime(smry_train['date']).dt.date
+
+print("Loading feature data")
+is_loaded_train = pd.read_parquet("feature_data/tf_train_loaded.parquet")
+is_loaded_test = pd.read_parquet("feature_data/tf_test_loaded.parquet")
+route_train = pd.read_parquet("feature_data/route_train_minimal.parquet")
+route_test = pd.read_parquet("feature_data/route_test_minimal.parquet")
+
 
 # ------------------ FINAL DATASET ------------------
 final_data_train = build_shift_features(df_train, is_loaded_train, route_train, smry_train, is_train=True)
@@ -13,14 +26,14 @@ final_data_test = build_shift_features(df_test, is_loaded_test, route_test, None
 del df_train, df_test, is_loaded_train, is_loaded_test
 gc.collect()
 
-print(final_data_train.shape, final_data_test.shape)
+print(f"Train  data: {final_data_train.shape}, Test data: {final_data_test.shape}")
 
 
 # --- SETUP AVERAGES & DATA PREP ---
 median_fuel = final_data_train['fuel_used'].median()
 low_50_mean = final_data_train[final_data_train['fuel_used'] <= median_fuel]['fuel_used'].mean()
 global_mean = final_data_train['fuel_used'].mean()
-SMOOTHING_WEIGHT = 5.0
+SMOOTHING_WEIGHT = 5.0  
 
 # --- FEATURE ENGINEERING ---
 for df in [final_data_train, final_data_test]:
@@ -43,12 +56,14 @@ final_data_test['vehicle_target_enc'] = final_data_test['vehicle'].map(full_smoo
 
 # --- THE FEATURE LIST ---
 FEATURES_CAT = [
-    'is_engine_on_sum', 'distance_sum', 'load_intensity_ratio', 'speed_mean', 'speed_max_sum',
+    'is_engine_on_sum', 'distance_sum', 'load_intensity_ratio', 'speed_mean', 'speed_max', 
     'idle_ratio', 'distance_per_engine_sec', 'alt_diff_std', 'load_work_z_sum', 'loaded_sec_sum',
-    'stop_go_event_sum', 'load_event_sum', 'work_intensity', 'mineral_stock_to_loading_sec_sum',
+    'stop_go_event_sum', 'work_intensity', 'mineral_stock_to_loading_sec_sum',         
     'loading_to_mineral_stock_sec_sum', 'loading_to_ob_dump_sec_sum', 'ob_dump_to_loading_sec_sum',
     'dominant_route', 'vehicle_target_enc', 'vehicle', 'shift', 'shift_order_first'
 ]
+
+existing_feats = [f for f in FEATURES_CAT if f in final_data_train.columns]
 CAT_VARS = ['vehicle', 'shift', 'dominant_route']
 
 # --- 3-Fold Training ---
@@ -71,18 +86,16 @@ for fold, (train_idx, val_idx) in enumerate(kf.split(final_data_train)):
     )
     
     model.fit(
-        final_data_train.iloc[train_idx][FEATURES_CAT], final_data_train.iloc[train_idx]['fuel_used'],
-        eval_set=(final_data_train.iloc[val_idx][FEATURES_CAT], final_data_train.iloc[val_idx]['fuel_used']),
+        final_data_train.iloc[train_idx][existing_feats], final_data_train.iloc[train_idx]['fuel_used'],
+        eval_set=(final_data_train.iloc[val_idx][existing_feats], final_data_train.iloc[val_idx]['fuel_used']),
         early_stopping_rounds=100, 
         use_best_model=True
     )
     
-    oof_preds[val_idx] = model.predict(final_data_train.iloc[val_idx][FEATURES_CAT])
-    test_preds_accumulated += model.predict(final_data_test[FEATURES_CAT])
+    oof_preds[val_idx] = model.predict(final_data_train.iloc[val_idx][existing_feats])
+    test_preds_accumulated += model.predict(final_data_test[existing_feats])
 
 print(f"\nFinal OOF RMSE: {np.sqrt(np.mean((oof_preds - final_data_train['fuel_used'])**2)):.4f}")
-
-# Early stopping shows best performance around 8000 iterations
 
 # --- Submission Generation ---
 final_data_test['fuel_pred'] = np.clip(test_preds_accumulated / 3, 0, 450)

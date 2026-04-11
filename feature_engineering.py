@@ -2,16 +2,6 @@ import pandas as pd
 import numpy as np
 import gc
 
-# ------------------ LOADING DATA ------------------
-df_train = pd.read_parquet("data/train_data/master_train.parquet")
-df_test = pd.read_parquet("data/test_data/master_test.parquet")
-is_loaded_train = pd.read_parquet("feature_data/tf_train_loaded.parquet")
-is_loaded_test = pd.read_parquet("feature_data/tf_test_loaded.parquet")
-route_train = pd.read_parquet("feature_data/route_train_minimal.parquet")
-route_test = pd.read_parquet("feature_data/route_test_minimal.parquet")
-smry_train = pd.read_csv("data/smry_train.csv")
-smry_train['operational_day'] = pd.to_datetime(smry_train['date']).dt.date
-
 # ------------------ FEATURE ENGINEERING ------------------
 def downcast_df(df):
     """Reduces memory usage by downcasting dtypes."""
